@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: cryptopulse
+          POSTGRES_USER: cryptopulse
+          POSTGRES_PASSWORD: cryptopulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: maven
+
+      - name: Build and test
+        working-directory: ./backend
+        run: mvn -B clean verify
+        env:
+          DB_HOST: localhost
+          DB_USER: cryptopulse
+          DB_PASSWORD: cryptopulse
+
+      - name: Build Docker image
+        working-directory: ./backend
+        run: docker build -t cryptopulse-backend:${{ github.sha }} .
